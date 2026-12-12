@@ -68,6 +68,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const cara = j => j.foto ? `<img class="cara" src="${esc(j.foto)}" alt="">`
   : `<span class="cara">${esc(j.nombre.split(" ").slice(0, 2).map(x => x[0]).join("").toUpperCase())}</span>`;
+const conCopa = p => esc(p.cancha) + (p.copa ? ` · ${esc(p.copa)}` : "");
 const fecha = f => f.split("-").reverse().join("/");
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const opciones = (sel, vacio) => (vacio ? `<option value="">${vacio}</option>` : "") +
@@ -75,7 +76,7 @@ const opciones = (sel, vacio) => (vacio ? `<option value="">${vacio}</option>` :
 const texto = s => `PJ ${s.n} · G ${s.g} · E ${s.e} · P ${s.p}<br><small>victorias ${s.pg}% · derrotas ${s.pp}% · efectividad ${s.ef}%</small>`;
 
 let tab = 0, form, ficha, selA, selB = "", selM;
-const nuevoForm = () => ({ id: null, fecha: hoy(), cancha: "", ga: 0, gb: 0, mis: 0, eq: {} });
+const nuevoForm = () => ({ id: null, fecha: hoy(), cancha: "", copa: ordenados().at(-1)?.copa || "", ga: 0, gb: 0, mis: 0, eq: {} });
 const nuevaFicha = () => ({ id: null, nombre: "", foto: "", yo: !yo() });
 
 function partidosVista() {
@@ -86,6 +87,8 @@ function partidosVista() {
   <label for="fecha">Fecha</label><input type="date" id="fecha" value="${form.fecha}">
   <label for="cancha">Cancha</label><input id="cancha" list="canchas" value="${esc(form.cancha)}" autocomplete="off">
   <datalist id="canchas">${canchas.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+  <label for="copa">Copa</label><input id="copa" list="copas" value="${esc(form.copa || "")}" autocomplete="off">
+  <datalist id="copas">${[...new Set(D.partidos.map(p => p.copa).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("")}</datalist>
   <div class="tres">${[["ga", "Equipo A"], ["gb", "Equipo B"], ["mis", "Mis goles"]].map(([k, t]) =>
     `<div><label for="${k}">${t}</label><input type="number" inputmode="numeric" min="0" id="${k}" value="${form[k]}"></div>`).join("")}</div>
   <label>Formación: A ${n("A")} · B ${n("B")}</label>
@@ -96,7 +99,7 @@ function partidosVista() {
   <button class="p" data-ac="guardarP">Guardar partido</button>
   ${form.id ? `<button class="s" data-ac="cancelarP">Cancelar</button><button class="s" data-ac="borrarP">Borrar partido</button>` : ""}</div>
   <div class="card"><h2>Historial</h2>${ordenados().reverse().map(p => `<div class="fila"><span class="n">
-    <b>${p.ga} - ${p.gb}</b> · ${esc(p.cancha)} · ${fecha(p.fecha)}<br><small>A: ${nombres(p, "A")}<br>B: ${nombres(p, "B")}</small></span>
+    <b>${p.ga} - ${p.gb}</b> · ${conCopa(p)} · ${fecha(p.fecha)}<br><small>A: ${nombres(p, "A")}<br>B: ${nombres(p, "B")}</small></span>
     <button data-ac="editarP" data-id="${p.id}" aria-label="Editar">✎</button></div>`).join("") || "<p class='mu'>Sin partidos todavía.</p>"}</div>`;
 }
 
@@ -157,7 +160,7 @@ function informeDuelo(a, b) {
   const res = l => l.map(p => resultado(p, a));
   const det = l => [...l].reverse().map(p => {
     const [f, c] = p.eq[a] === "A" ? [p.ga, p.gb] : [p.gb, p.ga];
-    return `<div class="fila"><span class="n">${fecha(p.fecha)} · ${esc(p.cancha)}</span><b>${f}-${c}</b> ${resultado(p, a)}</div>`;
+    return `<div class="fila"><span class="n">${fecha(p.fecha)} · ${conCopa(p)}</span><b>${f}-${c}</b> ${resultado(p, a)}</div>`;
   }).join("");
   const rc = res(contra);
   const gf = contra.reduce((s, p) => s + (p.eq[a] === "A" ? p.ga : p.gb), 0);
@@ -209,10 +212,10 @@ function mundialVista() {
     : a.etapa === 0 ? `Fase de grupos: ${a.pts} pts en ${a.jg} de ${GRUPO_PARTIDOS} (se clasifica con ${GRUPO_PUNTOS}).`
     : `Próximo partido: ${ETAPAS[a.etapa]}. Si ganás, avanzás.`;
   return `<div class="card"><label for="selM">Mundial de</label><select id="selM">${opciones(selM)}</select></div>
-  <div class="llave"><b>Mundial N° ${a.num}</b> · Títulos: ${titulos} ★<p>${estado}</p>
+  <div class="llave"><b>${a.partidos.at(-1)?.p.copa ? esc(a.partidos.at(-1).p.copa) : `Mundial N° ${a.num}`}</b> · Títulos: ${titulos} ★<p>${estado}</p>
   ${ETAPAS.map((e, i) => {
     const marc = a.partidos.filter(x => x.etapa === i).map(({ p, r }) =>
-      `${r} ${p.eq[j.id] === "A" ? `${p.ga}-${p.gb}` : `${p.gb}-${p.ga}`} · ${esc(p.cancha)}`);
+      `${r} ${p.eq[j.id] === "A" ? `${p.ga}-${p.gb}` : `${p.gb}-${p.ga}`} · ${conCopa(p)}`);
     const cls = i > a.etapa ? "" : a.estado === "out" && i === a.etapa ? "si out" : i < a.etapa ? "si pasada" : "si";
     return `<div class="paso ${cls}"><div class="aro">${i <= a.etapa ? cara(j) : ""}</div><div><b>${e}</b>${marc.map(m => `<small>${m}</small>`).join("")}</div></div>`;
   }).join("")}</div>`;
@@ -221,7 +224,7 @@ function mundialVista() {
 const VISTAS = [["⚽", "Partidos", partidosVista], ["👤", "Jugadores", jugadoresVista], ["📊", "Informes", informesVista], ["📋", "Tabla", tablaVista], ["🏆", "Mundial", mundialVista]];
 function pintar() {
   $("#vista").innerHTML = VISTAS[tab][2]();
-  $("#titulo").textContent = "Fútbol 5 · " + VISTAS[tab][1];
+  $("#titulo").textContent = "Fulbito · " + VISTAS[tab][1];
   $("#nav").innerHTML = VISTAS.map(([i, t], n) => `<button class="${n === tab ? "on" : ""}" data-ac="tab" data-id="${n}" title="Tecla ${n + 1}">${i}<br>${t}</button>`).join("");
 }
 // Redibuja sin perder el foco (para manejarlo con teclado)
@@ -231,6 +234,7 @@ const ir = n => { tab = n; pintar(); scrollTo(0, 0); };
 async function guardarPartido() {
   const cancha = form.cancha.trim().replace(/\s+/g, " ");
   const [ga, gb, mis] = [form.ga, form.gb, form.mis].map(Number);
+  const copa = (form.copa || "").trim().replace(/\s+/g, " ");
   if (!form.fecha) return alert("Falta la fecha.");
   if (!cancha) return alert("Falta la cancha.");
   if (![ga, gb, mis].every(v => Number.isInteger(v) && v >= 0)) return alert("Revisá los goles.");
@@ -241,7 +245,7 @@ async function guardarPartido() {
   if (!e && mis) return alert("Cargaste goles tuyos pero no estás en ningún equipo.");
   if ((na !== 5 || nb !== 5) && !confirm(`Quedaron ${na} contra ${nb}. ¿Guardo igual?`)) return;
   const misma = D.partidos.find(p => p.cancha.toLowerCase() === cancha.toLowerCase());
-  const p = { ...form, id: form.id || Date.now(), cancha: misma && misma.id !== form.id ? misma.cancha : cancha, ga, gb, mis };
+  const p = { ...form, id: form.id || Date.now(), cancha: misma && misma.id !== form.id ? misma.cancha : cancha, copa: D.partidos.find(p => p.copa?.toLowerCase() === copa.toLowerCase() && p.id !== form.id)?.copa || copa, ga, gb, mis };
   D.partidos = D.partidos.filter(x => x.id !== p.id).concat(p);
   await grabar(); form = nuevoForm(); ir(0);
 }
@@ -265,7 +269,7 @@ async function achicar(archivo) {
 function exportar() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], { type: "application/json" }));
-  a.download = `futbol5-backup-${hoy()}.json`;
+  a.download = `fulbito-backup-${hoy()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -273,7 +277,7 @@ function valido(d) {
   if (!Array.isArray(d?.jugadores) || !Array.isArray(d?.partidos)) return false;
   const ids = new Set(d.jugadores.map(j => j.id));
   return d.jugadores.every(j => Number.isInteger(j.id) && typeof j.nombre === "string" && (!j.foto || /^data:image\//.test(j.foto)))
-    && d.partidos.every(p => Number.isInteger(p.id) && /^\d{4}-\d\d-\d\d$/.test(p.fecha) && typeof p.cancha === "string"
+    && d.partidos.every(p => Number.isInteger(p.id) && /^\d{4}-\d\d-\d\d$/.test(p.fecha) && typeof p.cancha === "string" && (p.copa === undefined || typeof p.copa === "string")
       && [p.ga, p.gb, p.mis].every(Number.isInteger) && p.eq && Object.entries(p.eq).every(([i, e]) => ids.has(+i) && (e === "A" || e === "B")));
 }
 
@@ -301,7 +305,7 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("input", ev => {
   const { id, value, checked } = ev.target;
-  if (["fecha", "cancha", "ga", "gb", "mis"].includes(id)) form[id] = value;
+  if (["fecha", "cancha", "copa", "ga", "gb", "mis"].includes(id)) form[id] = value;
   else if (id === "nombre") ficha.nombre = value;
   else if (id === "soyyo") ficha.yo = checked;
 });
